@@ -15,9 +15,12 @@ CREATE TABLE "CategoryAttempt" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "CategoryAttempt_pkey" PRIMARY KEY ("id")
 );
+
 -- CreateIndex
 CREATE INDEX "CategoryAttempt_filterKey_difficulty_answerMode_totalQuestio_idx" ON "CategoryAttempt"("filterKey", "difficulty", "answerMode", "totalQuestions", "score");
+
 -- CreateIndex
 CREATE INDEX "CategoryAttempt_userId_createdAt_idx" ON "CategoryAttempt"("userId", "createdAt");
+
 -- AddForeignKey
 ALTER TABLE "CategoryAttempt" ADD CONSTRAINT "CategoryAttempt_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
