@@ -22,6 +22,7 @@ model User {
   playlists     Playlist[]
   quizAttempts  QuizAttempt[]
   survivalAttempts SurvivalAttempt[]
+  categoryAttempts CategoryAttempt[]
   catalogTracks    CatalogTrack[]     @relation("AddedCatalogTracks")
   collaborations PlaylistCollaborator[]
   usedInvites    PlaylistInvite[]       @relation("UsedInvites")
@@ -126,6 +127,26 @@ model SurvivalAttempt {
 
   @@index([userId, createdAt])
   @@index([score])
+}
+
+model CategoryAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  filterKey      String
+  category       String?
+  genre          String?
+  country        String?
+  yearFrom       Int?
+  yearTo         Int?
+  score          Int
+  totalQuestions Int
+  difficulty     String
+  answerMode     String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([filterKey, difficulty, answerMode, totalQuestions, score])
+  @@index([userId, createdAt])
 }
 
 model PlaylistCollaborator {
