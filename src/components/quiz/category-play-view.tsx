@@ -23,7 +23,7 @@ import {
   coerceQuizAnswerMode,
   type QuizAnswerMode,
 } from "@/lib/quiz-answer-mode";
-import { DEFAULT_QUESTIONS } from "@/lib/category-filter";
+import { DEFAULT_QUESTIONS, MIN_QUESTIONS } from "@/lib/category-filter";
 import { useQuizTimers } from "@/hooks/use-quiz-timers";
 import { useQuizPlayers } from "@/hooks/use-quiz-players";
 import { useQuizSnippetPlayback } from "@/hooks/use-quiz-snippet-playback";
@@ -81,6 +81,8 @@ export function CategoryPlayView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<CategoryLeaderboardResponse | null>(null);
 
+  const isFinishingRef = useRef(false);
+
   const { clearTimers, cancelPendingSnippetStart, pendingSnippetStartRef, snippetTimeoutRef, answerIntervalRef } = useQuizTimers();
   const { mainPlayerRef, mainContainerRef, preloadPlayerRef, preloadReadyRef, preloadContainerRef, stopQuizAudio } = useQuizPlayers({ pendingSnippetStartRef, cancelPendingSnippetStart });
   const { playSnippet, preloadTrackMetadata } = useQuizSnippetPlayback({ mainPlayerRef, preloadPlayerRef, preloadReadyRef, pendingSnippetStartRef, cancelPendingSnippetStart });
@@ -90,9 +92,11 @@ export function CategoryPlayView() {
 
   // Load facets once.
   useEffect(() => {
+    let cancelled = false;
     fetchCategoryFacets()
-      .then(setFacets)
-      .catch((error: unknown) => setErrorMessage(error instanceof Error ? error.message : "Failed to load categories."));
+      .then((data) => { if (!cancelled) setFacets(data); })
+      .catch((error: unknown) => { if (!cancelled) setErrorMessage(error instanceof Error ? error.message : "Failed to load categories."); });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -125,6 +129,12 @@ export function CategoryPlayView() {
     }, 250);
     return () => clearTimeout(timeout);
   }, [filterKeyDeps, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (matchCount != null && questionCount > Math.max(MIN_QUESTIONS, matchCount)) {
+      setQuestionCount(Math.max(MIN_QUESTIONS, matchCount));
+    }
+  }, [matchCount, questionCount]);
 
   const submitAnswer = useCallback(
     (value: string, track: Track, questionIndex: number) => {
@@ -232,21 +242,27 @@ export function CategoryPlayView() {
   };
 
   const finishQuiz = async () => {
-    clearTimers();
-    stopQuizAudio();
-    const answers = quizTracks.map((track, index) => ({
-      trackId: track.id,
-      userAnswer: reviewEntries[index]?.userAnswer?.trim() ?? "",
-    }));
+    if (isFinishingRef.current) return;
+    isFinishingRef.current = true;
     try {
-      if (!token) throw new Error("Quiz session invalid. Please restart.");
-      await submitCategoryAttempt({ token, answers });
-      const board = await fetchCategoryLeaderboard({ filter, difficulty, answerMode, totalQuestions: quizTracks.length });
-      setLeaderboard(board);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Failed to save attempt.");
+      clearTimers();
+      stopQuizAudio();
+      const answers = quizTracks.map((track, index) => ({
+        trackId: track.id,
+        userAnswer: reviewEntries[index]?.userAnswer?.trim() ?? "",
+      }));
+      try {
+        if (!token) throw new Error("Quiz session invalid. Please restart.");
+        await submitCategoryAttempt({ token, answers });
+        const board = await fetchCategoryLeaderboard({ filter, difficulty, answerMode, totalQuestions: quizTracks.length });
+        setLeaderboard(board);
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : "Failed to save attempt.");
+      }
+      setPhase("finished");
+    } finally {
+      isFinishingRef.current = false;
     }
-    setPhase("finished");
   };
 
   const backToSetup = () => {
@@ -257,6 +273,7 @@ export function CategoryPlayView() {
     setToken(null);
     setCurrentIndex(0);
     setLastResult(null);
+    setErrorMessage(null);
   };
 
   const streak =

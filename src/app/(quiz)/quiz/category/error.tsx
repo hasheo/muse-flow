@@ -1,12 +1,41 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { useEffect } from "react";
 
-export default function CategoryQuizError({ reset }: { error: Error; reset: () => void }) {
+import { ErrorState } from "@/components/ui/error-state";
+import { logClientError } from "@/lib/log-client-error";
+
+export default function CategoryQuizError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  useEffect(() => {
+    logClientError("quiz/category", error);
+  }, [error]);
+
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 px-4 py-16 text-center">
-      <h2 className="text-xl font-bold text-white">Something went wrong with the category quiz.</h2>
-      <Button onClick={reset} type="button">Try again</Button>
+    <div className="flex flex-col items-center justify-center py-32 text-center">
+      <ErrorState
+        message={
+          process.env.NODE_ENV === "development"
+            ? error.message
+            : "The quiz ran into an error. Your progress may not be saved — you can try again or return to the quiz library."
+        }
+        onRetry={reset}
+      />
+      {error.digest && (
+        <p className="mt-2 text-xs text-gray-500">Error ID: {error.digest}</p>
+      )}
+      <Link
+        href="/quiz"
+        className="mt-4 rounded-lg bg-lime-600 px-5 py-2.5 text-sm font-medium transition hover:bg-lime-500"
+      >
+        Back to quizzes
+      </Link>
     </div>
   );
 }
