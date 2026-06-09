@@ -16,7 +16,7 @@ This split means user playlists can't carry categorization and there's no single
 ### Product decisions (locked during brainstorming)
 
 1. **Shared pool + `source` flag.** User-added tracks join the canonical library (deduped by `youtubeVideoId`), tagged `source = "user"` vs `"admin"`. The player/playlists use any track; quizzes use categorized tracks.
-2. **Quiz eligibility = `category IS NOT NULL`** (any source). A user-added track becomes quiz-eligible once it's been categorized/enriched.
+2. **Quiz eligibility = `category IS NOT NULL`** (any source). A user-added track becomes quiz-eligible once it's been enriched. Because the enrichment pipeline fills `genre` (Discogs "style": J-Pop / Anime / …) but **not** the admin `category` field, **enrichment also copies the discovered genre/style into `category` when `category` is empty** — so enriched tracks satisfy this rule (admin-provided categories still win).
 3. **Background enrichment.** Adding a track returns instantly; enrichment runs after the response (Next.js `after()`, reusing the existing MusicBrainz/Discogs pipeline). Failure leaves the track uncategorized and re-enrichable.
 4. **Approach: additive link** (lowest risk). `CatalogTrack` becomes the canonical library; `PlaylistTrack` keeps its columns as a playback snapshot and gains a `catalogTrackId` FK. No columns dropped, no read code rewritten.
 
@@ -98,12 +98,17 @@ Apply it:
   - Run once after `npm run db:migrate:deploy`.
 - The app works correctly before the backfill runs (snapshot columns intact); the backfill only adds links + makes existing user tracks quiz-eligible once enriched.
 
-## 7. Enrichment reuse
+## 7. Enrichment reuse — `enrichCatalogTrack(catalogTrackId)`
 
-Factor `enrichCatalogTrack(catalogTrackId)` (e.g. in `src/lib/catalog-enrichment.ts` or alongside the existing pipeline) from the logic the admin import route already uses (`src/lib/metadata-enrichment.ts` + the import route's update step):
-- Loads the track, calls the existing enrichment, updates `category`/`genre`/`country`/`year`/`musicbrainzId` if found, best-effort (swallows failures, respects the existing rate limiting).
-- Called by both the admin path (refactor to use it, no behavior change) and the new `after()` hook. No duplicated enrichment logic.
-- Exact signatures of the existing enrichment functions will be confirmed during writing-plans.
+New function in `src/lib/catalog-enrichment.ts`:
+1. Load the track (`title`, `artist`, current `category`/`genre`/`country`/`year`/`musicbrainzId`).
+2. Call the existing `enrichTrackMetadata(title, artist)` (from `src/lib/metadata-enrichment.ts`), which returns `{ year, country, genre, musicbrainzId, confidence, sources }`.
+3. Fill **only currently-null** fields: `year ??= result.year`, `country ??= result.country`, `genre ??= result.genre`, `musicbrainzId ??= result.musicbrainzId`, and — the eligibility fix — **`category ??= result.genre`** (the genre/style is the J-Pop/Anime "vibe"), so the `category IS NOT NULL` rule is satisfied by enrichment. Admin-provided (non-null) values are never overwritten.
+4. Update the row only if something changed; best-effort (try/catch, never throws). The MusicBrainz/Discogs timeouts live inside `enrichTrackMetadata`.
+
+Called by:
+- the background `after()` hook on user adds, and
+- the admin import, refactored to **create the row (with admin overrides) → `enrichCatalogTrack(id)`** when `enrich` is true (replacing its current enrich-then-create flow). Minor, intentional admin behavior change: admin tracks left without a category now get one auto-derived from genre (an admin-provided category still wins). No duplicated enrichment logic.
 
 ## 8. Out of scope (YAGNI)
 
@@ -119,7 +124,7 @@ Unit (vitest):
 - `getOrCreateLibraryTrack`: creates with `source:"user"` when missing; reuses existing (no categorization overwrite); handles the P2002 race; returns the `created` flag. (mocked db)
 - `eligibleWhere` applied: survival selection/distractors and category count/select/facets exclude `category: null`. (mocked db)
 - Survival optional category: selection restricts to the chosen category; no category → all categories (eligible pool); the category round-trips through the survival token and is applied in `next`. (mocked db + token unit test)
-- `enrichCatalogTrack`: updates fields on success; no-throw on failure. (mocked enrichment + db)
+- `enrichCatalogTrack`: fills only null fields; sets `category` from genre/style when category is empty; never overwrites admin-provided non-null values; no-throw on failure. (mocked enrichment + db)
 - `backfill-library` core function: links unlinked tracks, reuses admin rows, idempotent skip. (mocked db)
 
 Route (vitest):
