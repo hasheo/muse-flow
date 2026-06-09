@@ -26,6 +26,14 @@ describe("buildFilterKey", () => {
     expect(buildFilterKey({ yearFrom: 2000 })).toBe("yr:2000-");
     expect(buildFilterKey({ yearTo: 2010 })).toBe("yr:-2010");
   });
+
+  it("encodes a genre-only filter", () => {
+    expect(buildFilterKey({ genre: "Rock" })).toBe("gen:rock");
+  });
+
+  it("sorts category and genre parts deterministically", () => {
+    expect(buildFilterKey({ category: "J-Pop", genre: "Rock" })).toBe("cat:j-pop&gen:rock");
+  });
 });
 
 describe("buildCatalogWhere", () => {

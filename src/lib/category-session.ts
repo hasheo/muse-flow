@@ -4,25 +4,16 @@ import { z } from "zod";
 
 import type { QuizAnswerMode } from "@/lib/quiz-answer-mode";
 import type { QuizDifficulty } from "@/lib/quiz-difficulty";
+import { categoryFilterSchema } from "@/lib/category-filter";
 import type { CategoryFilter } from "@/lib/category-filter";
 
 const DEFAULT_TTL_SECONDS = 60 * 30;
-
-const filterSchema = z
-  .object({
-    category: z.string().optional(),
-    genre: z.string().optional(),
-    country: z.string().optional(),
-    yearFrom: z.number().int().optional(),
-    yearTo: z.number().int().optional(),
-  })
-  .strict();
 
 const categoryPayloadSchema = z
   .object({
     uid: z.string().min(1),
     trackIds: z.array(z.string().min(1)).min(1),
-    filter: filterSchema,
+    filter: categoryFilterSchema,
     diff: z.string().min(1),
     mode: z.string().min(1),
     iat: z.number().int().nonnegative(),

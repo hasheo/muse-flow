@@ -59,8 +59,8 @@ export function rawFilterFromSearchParams(sp: URLSearchParams): Record<string, u
   const country = sp.get("country");
   if (country) raw.country = country;
   const yearFrom = sp.get("yearFrom");
-  if (yearFrom) raw.yearFrom = Number(yearFrom);
+  if (yearFrom) { const n = Number(yearFrom); if (Number.isFinite(n)) raw.yearFrom = n; }
   const yearTo = sp.get("yearTo");
-  if (yearTo) raw.yearTo = Number(yearTo);
+  if (yearTo) { const n = Number(yearTo); if (Number.isFinite(n)) raw.yearTo = n; }
   return raw;
 }

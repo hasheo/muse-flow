@@ -41,6 +41,16 @@ describe("category-session", () => {
     expect(result.payload.mode).toBe("typed");
   });
 
+  it("round-trips a filter with yearFrom and yearTo", () => {
+    const token = createCategorySessionToken(
+      baseInput({ filter: { category: "J-Pop", yearFrom: 1990, yearTo: 1999 } }),
+    );
+    const result = verifyCategorySessionToken(token);
+    expect(result.valid).toBe(true);
+    if (!result.valid) return;
+    expect(result.payload.filter).toEqual({ category: "J-Pop", yearFrom: 1990, yearTo: 1999 });
+  });
+
   it("rejects a tampered payload", () => {
     const token = createCategorySessionToken(baseInput());
     const [header, payload, signature] = token.split(".");

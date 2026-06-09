@@ -46,12 +46,15 @@ export async function pickRandomCatalogTracks(filter: CategoryFilter, n: number)
 }
 
 export async function getCategoryFacets(): Promise<CategoryFacets> {
-  const [categories, genres, countries, years] = await Promise.all([
+  const [rawCategories, rawGenres, rawCountries, years] = await Promise.all([
     db.catalogTrack.groupBy({ by: ["category"], where: { category: { not: null } }, _count: { _all: true } }),
     db.catalogTrack.groupBy({ by: ["genre"], where: { genre: { not: null } }, _count: { _all: true } }),
     db.catalogTrack.groupBy({ by: ["country"], where: { country: { not: null } }, _count: { _all: true } }),
     db.catalogTrack.aggregate({ where: { year: { not: null } }, _min: { year: true }, _max: { year: true } }),
   ]);
+  const categories = rawCategories as Array<{ category: string | null; _count: { _all: number } }>;
+  const genres = rawGenres as Array<{ genre: string | null; _count: { _all: number } }>;
+  const countries = rawCountries as Array<{ country: string | null; _count: { _all: number } }>;
 
   const toValues = <K extends string>(rows: Array<Record<K, string | null> & { _count: { _all: number } }>, key: K) =>
     rows
@@ -60,9 +63,9 @@ export async function getCategoryFacets(): Promise<CategoryFacets> {
       .sort((a, b) => b.count - a.count);
 
   return {
-    categories: toValues(categories as never, "category"),
-    genres: toValues(genres as never, "genre"),
-    countries: toValues(countries as never, "country"),
+    categories: toValues(categories, "category"),
+    genres: toValues(genres, "genre"),
+    countries: toValues(countries, "country"),
     years: { min: years._min.year ?? null, max: years._max.year ?? null },
   };
 }
