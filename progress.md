@@ -39,3 +39,7 @@ Original prompt: in the quiz section if I have finished the quiz I cannot play i
 - Updated YouTube search limiter key to include user id + IP.
 - Updated README notes and DEPLOY_CHECKLIST to reflect API hardening and remaining external key restriction step.
 - Validation: npm run lint (pass), npx tsc --noEmit (pass), npm run build compile succeeds but sandbox still fails at final step with spawn EPERM.
+- Implemented Category Quiz Mode (fixed-round, multi-axis filter on CatalogTrack).
+  - New: category-filter.ts, category-catalog.ts, category-session.ts; endpoints facets/count/start/attempts; CategoryAttempt table; category-play-view + category-filter-picker; activated the Category mode card.
+  - Leaderboards keyed by filterKey + difficulty + answerMode + totalQuestions.
+  - Validation: npm run test, npx tsc --noEmit, npm run lint (all pass).
