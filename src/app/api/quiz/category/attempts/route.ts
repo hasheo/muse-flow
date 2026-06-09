@@ -22,9 +22,9 @@ const ROUTE = "quiz-category-attempts";
 
 const postSchema = z
   .object({
-    token: z.string().min(32),
+    token: z.string().min(32).max(8192),
     answers: z
-      .array(z.object({ trackId: z.string().min(1), userAnswer: z.string().max(300) }).strict())
+      .array(z.object({ trackId: z.string().min(1).max(191), userAnswer: z.string().max(256) }).strict())
       .min(1)
       .max(500),
   })
@@ -137,8 +137,11 @@ export async function GET(request: Request) {
     answerMode: url.searchParams.get("answerMode"),
     totalQuestions: Number(url.searchParams.get("totalQuestions")),
   });
-  if (!filterParsed.success || !metaParsed.success) {
-    return apiError({ status: 400, code: "VALIDATION_ERROR", message: "Invalid leaderboard query", log: { route: ROUTE, userId: session.user.id } });
+  if (!filterParsed.success) {
+    return apiError({ status: 400, code: "VALIDATION_ERROR", message: "Invalid leaderboard filter", details: zodErrorDetails(filterParsed.error), log: { route: ROUTE, userId: session.user.id } });
+  }
+  if (!metaParsed.success) {
+    return apiError({ status: 400, code: "VALIDATION_ERROR", message: "Invalid leaderboard query", details: zodErrorDetails(metaParsed.error), log: { route: ROUTE, userId: session.user.id } });
   }
 
   const filterKey = buildFilterKey(filterParsed.data);

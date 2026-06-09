@@ -51,6 +51,22 @@ describe("POST", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 401 when token belongs to a different user", async () => {
+    const token = createCategorySessionToken({ userId: "someone-else", trackIds: ["t1", "t2"], filter: { category: "J-Pop" }, difficulty: "normal", answerMode: "typed" });
+    const res = await POST(postReq({ token, answers: [{ trackId: "t1", userAnswer: "x" }, { trackId: "t2", userAnswer: "y" }] }));
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 when answers are missing a track (coverage mismatch)", async () => {
+    const res = await POST(postReq({ token: makeToken(["t1", "t2"]), answers: [{ trackId: "t1", userAnswer: "x" }] }));
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when answers contain an unknown trackId", async () => {
+    const res = await POST(postReq({ token: makeToken(["t1", "t2"]), answers: [{ trackId: "t1", userAnswer: "x" }, { trackId: "tX", userAnswer: "y" }] }));
+    expect(res.status).toBe(400);
+  });
+
   it("scores answers server-side and saves the attempt", async () => {
     vi.mocked(db.catalogTrack.findMany).mockResolvedValue([
       { id: "t1", title: "Bohemian Rhapsody" },
