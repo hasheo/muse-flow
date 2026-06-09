@@ -75,15 +75,15 @@ function categoryFilterParams(filter: CategoryFilterInput): URLSearchParams {
 
 export async function fetchCategoryFacets(): Promise<CategoryFacets> {
   const response = await fetch("/api/quiz/category/facets", { cache: "no-store" });
-  const parsed = await response.json();
-  if (!response.ok) throw new Error(parsed.message || "Failed to load categories.");
+  const parsed = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((parsed as { message?: string }).message || "Failed to load categories.");
   return parsed as CategoryFacets;
 }
 
 export async function fetchCategoryCount(filter: CategoryFilterInput): Promise<number> {
   const response = await fetch(`/api/quiz/category/count?${categoryFilterParams(filter).toString()}`, { cache: "no-store" });
-  const parsed = await response.json();
-  if (!response.ok) throw new Error(parsed.message || "Failed to count tracks.");
+  const parsed = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((parsed as { message?: string }).message || "Failed to count tracks.");
   return (parsed as { count: number }).count;
 }
 
@@ -126,8 +126,8 @@ export async function fetchCategoryLeaderboard(input: {
   params.set("answerMode", input.answerMode);
   params.set("totalQuestions", String(input.totalQuestions));
   const response = await fetch(`/api/quiz/category/attempts?${params.toString()}`, { cache: "no-store" });
-  const parsed = await response.json();
-  if (!response.ok) throw new Error(parsed.message || "Failed to load leaderboard.");
+  const parsed = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error((parsed as { message?: string }).message || "Failed to load leaderboard.");
   return {
     leaderboard: (parsed as CategoryLeaderboardResponse).leaderboard ?? [],
     userHistory: (parsed as CategoryLeaderboardResponse).userHistory ?? [],

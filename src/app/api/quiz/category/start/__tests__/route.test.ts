@@ -1,5 +1,5 @@
 // src/app/api/quiz/category/start/__tests__/route.test.ts
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("@/lib/api-security", () => ({ enforcePlaylistWriteRateLimit: vi.fn().mockResolvedValue(null) }));
