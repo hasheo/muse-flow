@@ -81,3 +81,22 @@ export type CategoryFacets = {
   countries: CategoryFacetValue[];
   years: { min: number | null; max: number | null };
 };
+
+export type CategoryFilterInput = {
+  category?: string;
+  genre?: string;
+  country?: string;
+  yearFrom?: number;
+  yearTo?: number;
+};
+
+export type CategoryStartResponse = {
+  token: string;
+  totalQuestions: number;
+  tracks: Track[];
+};
+
+export type CategoryLeaderboardResponse = {
+  leaderboard: QuizAttemptItem[];
+  userHistory: QuizAttemptItem[];
+};
