@@ -72,3 +72,12 @@ export class QuizAttemptSaveError extends Error {
     this.reason = payload.details?.reason;
   }
 }
+
+export type CategoryFacetValue = { value: string; count: number };
+
+export type CategoryFacets = {
+  categories: CategoryFacetValue[];
+  genres: CategoryFacetValue[];
+  countries: CategoryFacetValue[];
+  years: { min: number | null; max: number | null };
+};
