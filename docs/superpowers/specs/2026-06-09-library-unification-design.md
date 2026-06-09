@@ -3,7 +3,7 @@
 - Date: 2026-06-09
 - Status: Approved (pending spec review)
 - Author: brainstormed with Claude
-- Depends on: the Category Quiz Mode work (branch `feat/category-quiz-mode` / PR #26) — this design modifies `src/lib/category-catalog.ts`, so it should be built on a branch stacked on that work.
+- Branch: implemented on `feat/category-quiz-mode` (the same branch/PR as Category Quiz Mode — kept to one branch per the owner's request to minimize branch dependency). Modifies `src/lib/category-catalog.ts` from that work.
 
 ## 1. Goal & context
 
@@ -83,7 +83,9 @@ Define once (e.g. in `src/lib/library.ts`):
 export const eligibleWhere = { category: { not: null } } as const;
 ```
 Apply it:
-- **Survival** (`src/lib/survival-catalog.ts`): merge into `pickRandomCatalogTrack` and `pickDistractorTitles` where clauses. **Behavior change:** survival now excludes uncategorized tracks (it previously used the whole catalog). Intentional — the catalog now contains raw user adds.
+- **Survival** (`src/lib/survival-catalog.ts`, `src/lib/survival-session.ts`, `POST /api/quiz/survival/start`, `POST /api/quiz/survival/next`, `src/components/quiz/survival-play-view.tsx`):
+  - Apply `eligibleWhere` so Survival draws from categorized tracks. **Behavior change:** Survival no longer uses uncategorized tracks (it previously used the whole catalog); intentional now that the catalog includes raw user adds.
+  - **Optional category selection.** Survival setup gains a category chooser (populated from the category facets), defaulting to **“All categories.”** With no category selected (the default), Survival spans **all categories** — the full `eligibleWhere` pool. With a category selected, Survival is restricted to that category. The chosen category is carried in the **survival session token** so each `next` round stays in the same scope; `next` applies the same filter when picking the next track and its distractors. No schema change (the category lives in the signed token + the start request).
 - **Category** (`src/lib/category-catalog.ts`): merge into `countMatching`, `pickRandomCatalogTracks`, and `getCategoryFacets` so a loose/empty filter still only surfaces categorized tracks, and the genre/country facet chips reflect only eligible tracks. (`buildCatalogWhere` stays pure; merge `eligibleWhere` at the call sites in `category-catalog.ts`, not inside `category-filter.ts`, to keep the filter builder client-safe and unchanged.)
 
 ## 6. Migration & backfill
@@ -109,12 +111,14 @@ Factor `enrichCatalogTrack(catalogTrackId)` (e.g. in `src/lib/catalog-enrichment
 - Any player changes; collaborative-playlist changes.
 - A `source` index (add only if/when a source-filtered query is needed).
 - Re-enriching tracks that already have a category; backfilling enrichment for historical user tracks beyond linking them (an admin can run the existing enrich endpoint).
+- Per-category Survival leaderboards (the optional Survival category filter changes the question pool, but the Survival leaderboard stays global by difficulty/answerMode for now).
 
 ## 9. Testing
 
 Unit (vitest):
 - `getOrCreateLibraryTrack`: creates with `source:"user"` when missing; reuses existing (no categorization overwrite); handles the P2002 race; returns the `created` flag. (mocked db)
 - `eligibleWhere` applied: survival selection/distractors and category count/select/facets exclude `category: null`. (mocked db)
+- Survival optional category: selection restricts to the chosen category; no category → all categories (eligible pool); the category round-trips through the survival token and is applied in `next`. (mocked db + token unit test)
 - `enrichCatalogTrack`: updates fields on success; no-throw on failure. (mocked enrichment + db)
 - `backfill-library` core function: links unlinked tracks, reuses admin rows, idempotent skip. (mocked db)
 
@@ -135,7 +139,11 @@ New:
 Modified:
 - `prisma/schema.prisma` (`CatalogTrack.source` + back-ref; `PlaylistTrack.catalogTrackId` + index + FK)
 - `src/app/api/playlists/[id]/tracks/route.ts` (link + background enrichment)
-- `src/lib/survival-catalog.ts` (apply `eligibleWhere`)
+- `src/lib/survival-catalog.ts` (apply `eligibleWhere`; accept an optional category filter)
+- `src/lib/survival-session.ts` (carry the optional category in the token payload)
+- `src/app/api/quiz/survival/start/route.ts` (accept optional category; default = all categories)
+- `src/app/api/quiz/survival/next/route.ts` (apply the token's category when picking the next track + distractors)
+- `src/components/quiz/survival-play-view.tsx` (category chooser in setup, default "All categories")
 - `src/lib/category-catalog.ts` (apply `eligibleWhere` to count/select/facets)
 - `src/app/api/admin/catalog/import/route.ts` (refactor to use `enrichCatalogTrack`; no behavior change)
 - `package.json` (backfill script)
