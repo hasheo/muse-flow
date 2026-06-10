@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 
@@ -6,7 +6,9 @@ import { authOptions } from "@/lib/auth";
 import { enforcePlaylistWriteRateLimit } from "@/lib/api-security";
 import { apiError, zodErrorDetails } from "@/lib/api-response";
 import type { Track } from "@/lib/catalog";
+import { enrichCatalogTrack } from "@/lib/catalog-enrichment";
 import { db } from "@/lib/db";
+import { getOrCreateLibraryTrack } from "@/lib/library";
 import { getPlaylistWithRole } from "@/lib/playlist-auth";
 
 const playlistParamsSchema = z.object({
@@ -101,6 +103,17 @@ export async function POST(
     }
 
     const track: Track = parsed.data.track;
+
+    const library = await getOrCreateLibraryTrack({
+      youtubeVideoId: track.youtubeVideoId,
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      duration: track.duration,
+      cover: track.cover,
+      userId: session.user.id,
+    });
+
     const lastTrack = await db.playlistTrack.findFirst({
       where: { playlistId },
       orderBy: { position: "desc" },
@@ -125,6 +138,7 @@ export async function POST(
         youtubeVideoId: track.youtubeVideoId,
         mimeType: null,
         sourcePath: null,
+        catalogTrackId: library.track.id,
       },
       create: {
         playlistId,
@@ -140,6 +154,7 @@ export async function POST(
         mimeType: null,
         sourcePath: null,
         addedById: session.user.id,
+        catalogTrackId: library.track.id,
       },
     });
 
@@ -147,6 +162,10 @@ export async function POST(
       where: { id: playlistId },
       data: { updatedAt: new Date() },
     });
+
+    if (library.created && library.track.category === null) {
+      after(() => enrichCatalogTrack(library.track.id));
+    }
 
     return NextResponse.json({
       message: "Track saved to playlist",
