@@ -3,7 +3,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({
   db: { catalogTrack: { findUnique: vi.fn(), update: vi.fn() } },
 }));
-vi.mock("@/lib/metadata-enrichment", () => ({ enrichTrackMetadata: vi.fn() }));
+vi.mock("@/lib/metadata-enrichment", async (importActual) => {
+  const actual = await importActual<typeof import("@/lib/metadata-enrichment")>();
+  return { ...actual, enrichTrackMetadata: vi.fn() };
+});
 
 import { db } from "@/lib/db";
 import { enrichTrackMetadata } from "@/lib/metadata-enrichment";

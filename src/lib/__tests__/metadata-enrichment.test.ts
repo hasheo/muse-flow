@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { enrichTrackMetadata } from "@/lib/metadata-enrichment";
+import { buildEnrichmentUpdate, enrichTrackMetadata, type EnrichmentResult } from "@/lib/metadata-enrichment";
 
 const ORIGINAL_DISCOGS = process.env.DISCOGS_TOKEN;
 
@@ -34,6 +34,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
   if (ORIGINAL_DISCOGS === undefined) delete process.env.DISCOGS_TOKEN;
   else process.env.DISCOGS_TOKEN = ORIGINAL_DISCOGS;
+});
+
+describe("buildEnrichmentUpdate", () => {
+  const allNull = { category: null, genre: null, country: null, year: null, musicbrainzId: null };
+  const fullResult: EnrichmentResult = {
+    year: 1999,
+    country: "JP",
+    genre: "J-Pop",
+    musicbrainzId: "mb",
+    confidence: 0.9,
+    sources: ["musicbrainz"],
+  };
+
+  it("fills every null field and derives category from genre", () => {
+    expect(buildEnrichmentUpdate(allNull, fullResult)).toEqual({
+      year: 1999,
+      country: "JP",
+      genre: "J-Pop",
+      musicbrainzId: "mb",
+      category: "J-Pop",
+    });
+  });
+
+  it("never overwrites admin-provided non-null fields", () => {
+    const current = { category: "Anime", genre: "Rock", country: "US", year: 2001, musicbrainzId: "x" };
+    expect(buildEnrichmentUpdate(current, fullResult)).toEqual({});
+  });
+
+  it("does not set category when the result has no genre", () => {
+    const result: EnrichmentResult = {
+      year: 2000,
+      country: "US",
+      genre: null,
+      musicbrainzId: null,
+      confidence: 0.7,
+      sources: ["musicbrainz"],
+    };
+    expect(buildEnrichmentUpdate(allNull, result)).toEqual({ year: 2000, country: "US" });
+  });
 });
 
 describe("enrichTrackMetadata", () => {
