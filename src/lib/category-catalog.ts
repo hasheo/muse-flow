@@ -2,16 +2,17 @@
 import type { Track } from "@/lib/catalog";
 import { buildCatalogWhere, type CategoryFilter } from "@/lib/category-filter";
 import { db } from "@/lib/db";
+import { eligibleWhere } from "@/lib/library";
 import { shuffleItems } from "@/lib/quiz-utils";
 import type { CategoryFacets } from "@/lib/quiz-types";
 
 export async function countMatching(filter: CategoryFilter): Promise<number> {
-  return db.catalogTrack.count({ where: buildCatalogWhere(filter) });
+  return db.catalogTrack.count({ where: { ...eligibleWhere, ...buildCatalogWhere(filter) } });
 }
 
 export async function pickRandomCatalogTracks(filter: CategoryFilter, n: number): Promise<Track[]> {
   if (n <= 0) return [];
-  const where = buildCatalogWhere(filter);
+  const where = { ...eligibleWhere, ...buildCatalogWhere(filter) };
   const ids = await db.catalogTrack.findMany({ where, select: { id: true } });
   const chosen = shuffleItems(ids.map((row) => row.id)).slice(0, n);
   if (!chosen.length) return [];
@@ -48,9 +49,9 @@ export async function pickRandomCatalogTracks(filter: CategoryFilter, n: number)
 export async function getCategoryFacets(): Promise<CategoryFacets> {
   const [rawCategories, rawGenres, rawCountries, years] = await Promise.all([
     db.catalogTrack.groupBy({ by: ["category"], where: { category: { not: null } }, _count: { _all: true } }),
-    db.catalogTrack.groupBy({ by: ["genre"], where: { genre: { not: null } }, _count: { _all: true } }),
-    db.catalogTrack.groupBy({ by: ["country"], where: { country: { not: null } }, _count: { _all: true } }),
-    db.catalogTrack.aggregate({ where: { year: { not: null } }, _min: { year: true }, _max: { year: true } }),
+    db.catalogTrack.groupBy({ by: ["genre"], where: { genre: { not: null }, category: { not: null } }, _count: { _all: true } }),
+    db.catalogTrack.groupBy({ by: ["country"], where: { country: { not: null }, category: { not: null } }, _count: { _all: true } }),
+    db.catalogTrack.aggregate({ where: { year: { not: null }, category: { not: null } }, _min: { year: true }, _max: { year: true } }),
   ]);
   const categories = rawCategories as Array<{ category: string | null; _count: { _all: number } }>;
   const genres = rawGenres as Array<{ genre: string | null; _count: { _all: number } }>;

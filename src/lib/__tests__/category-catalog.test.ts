@@ -26,6 +26,18 @@ describe("countMatching", () => {
     expect(total).toBe(7);
     expect(db.catalogTrack.count).toHaveBeenCalledWith({ where: { category: "J-Pop" } });
   });
+
+  it("restricts to categorized tracks (eligibleWhere) when no category is selected", async () => {
+    vi.mocked(db.catalogTrack.count).mockResolvedValue(3 as never);
+    await countMatching({});
+    expect(db.catalogTrack.count).toHaveBeenCalledWith({ where: { category: { not: null } } });
+  });
+
+  it("keeps a selected category (still non-null)", async () => {
+    vi.mocked(db.catalogTrack.count).mockResolvedValue(1 as never);
+    await countMatching({ category: "J-Pop" });
+    expect(db.catalogTrack.count).toHaveBeenCalledWith({ where: { category: "J-Pop" } });
+  });
 });
 
 describe("pickRandomCatalogTracks", () => {
