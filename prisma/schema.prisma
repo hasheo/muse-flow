@@ -78,11 +78,14 @@ model PlaylistTrack {
   mimeType       String?
   sourcePath     String?  @db.Text
   addedById      String?
+  catalogTrackId String?
   createdAt      DateTime @default(now())
   playlist       Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
   addedBy        User?    @relation("AddedTracks", fields: [addedById], references: [id], onDelete: SetNull)
+  catalogTrack   CatalogTrack? @relation(fields: [catalogTrackId], references: [id], onDelete: SetNull)
 
   @@unique([playlistId, trackId])
+  @@index([catalogTrackId])
 }
 
 enum InviteType {
@@ -103,10 +106,12 @@ model CatalogTrack {
   category       String?
   genre          String?
   musicbrainzId  String?
+  source         String   @default("admin")
   addedById      String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   addedBy        User?    @relation("AddedCatalogTracks", fields: [addedById], references: [id], onDelete: SetNull)
+  playlistTracks PlaylistTrack[]
 
   @@unique([youtubeVideoId])
   @@index([category])
