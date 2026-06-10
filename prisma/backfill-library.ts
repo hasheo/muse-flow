@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { config as loadEnv } from "dotenv";
 
 type BackfillClient = Pick<PrismaClient, "playlistTrack" | "catalogTrack">;
 
@@ -70,6 +71,7 @@ export async function backfillLibrary(client: BackfillClient): Promise<BackfillS
 
 // Runner (ignored by the unit test, which imports backfillLibrary directly).
 async function main() {
+  loadEnv(); // load DATABASE_URL from .env
   const db = new PrismaClient();
   try {
     const summary = await backfillLibrary(db);

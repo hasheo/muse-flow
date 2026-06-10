@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { config as loadEnv } from "dotenv";
 
 import { buildEnrichmentUpdate, enrichTrackMetadata } from "../src/lib/metadata-enrichment";
 
@@ -56,6 +57,7 @@ export async function enrichUncategorized(
 
 // Runner (ignored by the unit test, which imports enrichUncategorized directly).
 async function main() {
+  loadEnv(); // load DATABASE_URL + DISCOGS_TOKEN (genre source) from .env
   const db = new PrismaClient();
   try {
     const summary = await enrichUncategorized(db, {
