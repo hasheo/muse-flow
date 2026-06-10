@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({
   db: { catalogTrack: { findUnique: vi.fn(), update: vi.fn() } },
