@@ -12,6 +12,7 @@ const survivalPayloadSchema = z
     uid: z.string().min(1),
     diff: z.string().min(1),
     mode: z.string().min(1),
+    category: z.string().nullable().optional(),
     score: z.number().int().nonnegative(),
     strikes: z.number().int().nonnegative(),
     strikesAllowed: z.number().int().positive(),
@@ -50,6 +51,7 @@ export function createSurvivalSessionToken(input: {
   userId: string;
   difficulty: QuizDifficulty;
   answerMode: QuizAnswerMode;
+  category?: string | null;
   score: number;
   strikes: number;
   strikesAllowed: number;
@@ -65,6 +67,7 @@ export function createSurvivalSessionToken(input: {
     uid: input.userId,
     diff: input.difficulty,
     mode: input.answerMode,
+    category: input.category ?? null,
     score: input.score,
     strikes: input.strikes,
     strikesAllowed: input.strikesAllowed,

@@ -84,6 +84,20 @@ describe("survival-session", () => {
     expect(result.payload.seen.at(-1)).toBe("track-499");
   });
 
+  it("round-trips an optional category", () => {
+    const token = createSurvivalSessionToken(baseInput({ category: "J-Pop" }));
+    const result = verifySurvivalSessionToken(token);
+    expect(result.valid).toBe(true);
+    if (result.valid) expect(result.payload.category).toBe("J-Pop");
+  });
+
+  it("defaults category to null when omitted", () => {
+    const token = createSurvivalSessionToken(baseInput());
+    const result = verifySurvivalSessionToken(token);
+    expect(result.valid).toBe(true);
+    if (result.valid) expect(result.payload.category ?? null).toBeNull();
+  });
+
   it("rejects expired tokens", () => {
     const token = createSurvivalSessionToken(baseInput({ ttlSeconds: -10 }));
     const result = verifySurvivalSessionToken(token);
