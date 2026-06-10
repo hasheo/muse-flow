@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { apiError, zodErrorDetails } from "@/lib/api-response";
 import { requireAdmin } from "@/lib/admin-auth";
+import { enrichCatalogTrack } from "@/lib/catalog-enrichment";
 import { db } from "@/lib/db";
-import { enrichTrackMetadata } from "@/lib/metadata-enrichment";
 
 const ROUTE = "admin-catalog-import";
 
@@ -97,26 +97,10 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
-    // Explicit bulk overrides from the admin always win. Only fields left
-    // blank fall through to enrichment.
-    let year: number | null = track.year ?? null;
-    let country: string | null = normalizeNullable(track.country);
-    let genre: string | null = null;
-    let musicbrainzId: string | null = null;
-
-    if (enrich) {
-      try {
-        const enrichment = await enrichTrackMetadata(track.title, track.artist);
-        if (year === null) year = enrichment.year;
-        if (country === null) country = enrichment.country;
-        genre = enrichment.genre;
-        musicbrainzId = enrichment.musicbrainzId;
-      } catch {
-        // Swallow enrichment failures — we still want to insert the track.
-      }
-    }
-
     try {
+      // Explicit bulk overrides from the admin always win; enrichCatalogTrack
+      // only fills fields that are still null afterwards (incl. deriving
+      // category from the discovered genre/style).
       const created = await db.catalogTrack.create({
         data: {
           title: track.title,
@@ -125,15 +109,16 @@ export async function POST(request: NextRequest) {
           duration: track.duration,
           cover: track.cover,
           youtubeVideoId: track.youtubeVideoId,
-          year,
-          country,
+          year: track.year ?? null,
+          country: normalizeNullable(track.country),
           category: normalizeNullable(track.category),
-          genre,
-          musicbrainzId,
           addedById: auth.context.userId,
         },
         select: { id: true },
       });
+      if (enrich) {
+        await enrichCatalogTrack(created.id);
+      }
       results.push({
         youtubeVideoId: track.youtubeVideoId,
         status: "created",
