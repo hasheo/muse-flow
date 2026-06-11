@@ -1,6 +1,8 @@
 // src/lib/__tests__/catalog-import.test.ts
 import { expect, it, vi } from "vitest";
 
+import { Prisma } from "@prisma/client";
+
 import { importCandidates } from "../../../prisma/catalog-import";
 
 function makeClient(existingIds: string[] = []) {
@@ -47,4 +49,20 @@ it("counts invalid entries and inserts the rest", async () => {
   const client = makeClient();
   const summary = await importCandidates(client as never, [valid, { title: "missing fields" }]);
   expect(summary).toEqual({ created: 1, skipped: 0, invalid: 1 });
+});
+
+it("treats a P2002 unique-violation on create as skipped (race)", async () => {
+  const client = makeClient(); // findUnique returns null → reaches create
+  client.catalogTrack.create = vi.fn().mockRejectedValue(
+    new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" }),
+  );
+  const summary = await importCandidates(client as never, [valid]);
+  expect(summary).toEqual({ created: 0, skipped: 1, invalid: 0 });
+});
+
+it("counts a genuine create error as invalid", async () => {
+  const client = makeClient();
+  client.catalogTrack.create = vi.fn().mockRejectedValue(new Error("connection lost"));
+  const summary = await importCandidates(client as never, [valid]);
+  expect(summary).toEqual({ created: 0, skipped: 0, invalid: 1 });
 });

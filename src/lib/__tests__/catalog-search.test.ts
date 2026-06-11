@@ -32,6 +32,10 @@ describe("buildSearchQueries", () => {
     expect(q).toContain("Japan anime hits");
     expect(q).toContain("best anime openings");
   });
+  it("uses the decade start for the decade phrase", () => {
+    const q = buildSearchQueries({ country: "Indonesia", range: { from: 1995, to: 2005 } });
+    expect(q).toContain("best Indonesia songs 1990s");
+  });
 });
 
 describe("classifyCandidate", () => {
@@ -48,6 +52,11 @@ describe("classifyCandidate", () => {
   it("low-confidence when no category was derived", () => {
     expect(classifyCandidate({ year: 2005, country: "ID", genre: null, category: null }, range)).toBe("low-confidence");
   });
+  it("ignores genre; only category matters for ok", () => {
+    const range = { from: 2000, to: 2010 };
+    expect(classifyCandidate({ year: 2005, country: null, genre: "Pop", category: null }, range)).toBe("low-confidence");
+    expect(classifyCandidate({ year: 2005, country: null, genre: null, category: "Pop" }, range)).toBe("ok");
+  });
 });
 
 describe("dedupeByVideoId", () => {
@@ -58,5 +67,8 @@ describe("dedupeByVideoId", () => {
       { youtubeVideoId: "a", n: 3 },
     ]);
     expect(out.map((x) => x.n)).toEqual([1, 2]);
+  });
+  it("returns empty for empty input", () => {
+    expect(dedupeByVideoId([])).toEqual([]);
   });
 });

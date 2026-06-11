@@ -1,7 +1,7 @@
 // prisma/catalog-import.ts
 import { readFileSync } from "node:fs";
 
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
 
@@ -51,7 +51,7 @@ export async function importCandidates(client: ImportClient, entries: unknown[])
         data: {
           title: e.title,
           artist: e.artist,
-          album: e.album ?? "",
+          album: e.album,
           duration: e.duration,
           cover: e.cover,
           youtubeVideoId: e.youtubeVideoId,
@@ -64,9 +64,13 @@ export async function importCandidates(client: ImportClient, entries: unknown[])
       });
       created++;
     } catch (error) {
-      // Unique race → treat as skipped; anything else → invalid.
-      if (error instanceof Error && error.message.includes("P2002")) skipped++;
-      else invalid++;
+      // Unique race → skip; anything else → a genuine failure, surface it.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        skipped++;
+      } else {
+        console.warn(`  failed to import ${e.youtubeVideoId}: ${error instanceof Error ? error.message : String(error)}`);
+        invalid++;
+      }
     }
   }
 

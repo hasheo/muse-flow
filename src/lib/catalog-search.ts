@@ -51,7 +51,7 @@ export function buildSearchQueries(input: SearchInput): string[] {
   const { country, range, genre, extraQueries = [] } = input;
   const queries = [
     `${country} songs ${range.from}-${range.to}`,
-    `best ${country} songs ${range.from}s`,
+    `best ${country} songs ${Math.floor(range.from / 10) * 10}s`,
   ];
   if (genre) queries.push(`${country} ${genre} hits`);
   queries.push(...extraQueries);
