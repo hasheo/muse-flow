@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import {
   classifyCandidate,
@@ -32,6 +32,9 @@ export async function runPreview(
   tracks: DiscoveredTrack[],
   opts: { country: string; range?: YearRange; genre?: string; mode: "search" | "playlist"; limit: number; out: string },
 ): Promise<{ candidates: Candidate[]; out: string }> {
+  if (opts.mode === "search" && !opts.range) {
+    throw new Error("runPreview: range is required for mode='search'");
+  }
   let unique = dedupeByTitleArtist(dedupeByVideoId(tracks));
 
   const existing = await db.catalogTrack.findMany({
