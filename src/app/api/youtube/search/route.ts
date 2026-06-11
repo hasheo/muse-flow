@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import YTMusic from "ytmusic-api";
 import { z } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { apiError, zodErrorDetails } from "@/lib/api-response";
 import type { Track } from "@/lib/catalog";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { searchYouTubeMusic } from "@/lib/youtube-music-search";
 
 const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(120),
@@ -82,44 +82,6 @@ function cleanSongTitle(raw: string): string {
       .replace(/\s*[-–—]\s*$/, "")
       .trim()
   );
-}
-
-// ── YouTube Music (unofficial) search via ytmusic-api ──
-
-let ytmusicInstance: YTMusic | null = null;
-
-async function getYTMusic(): Promise<YTMusic> {
-  if (!ytmusicInstance) {
-    ytmusicInstance = new YTMusic();
-    await ytmusicInstance.initialize();
-  }
-  return ytmusicInstance;
-}
-
-async function searchWithYTMusic(query: string): Promise<Track[]> {
-  const ytmusic = await getYTMusic();
-  const songs = await ytmusic.searchSongs(query);
-
-  return songs.slice(0, 20).flatMap((song) => {
-    if (!song.videoId) return [];
-
-    const thumbnail =
-      song.thumbnails.find((t) => t.width >= 300) ??
-      song.thumbnails[song.thumbnails.length - 1];
-
-    return [
-      {
-        id: `yt-${song.videoId}`,
-        sourceType: "youtube" as const,
-        youtubeVideoId: song.videoId,
-        title: song.name,
-        artist: song.artist.name,
-        album: song.album?.name ?? "",
-        cover: thumbnail?.url ?? "",
-        duration: song.duration ?? 0,
-      },
-    ];
-  });
 }
 
 // ── YouTube Data API (official) search – used as fallback / pagination ──
@@ -285,7 +247,7 @@ export async function GET(request: NextRequest) {
     // Fall back to YouTube Data API for pagination or if YTMusic fails.
     if (!pageToken) {
       try {
-        const tracks = await searchWithYTMusic(query);
+        const tracks = await searchYouTubeMusic(query);
         if (tracks.length > 0) {
           return NextResponse.json({
             tracks,
