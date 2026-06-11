@@ -38,3 +38,15 @@ export async function searchYouTubeMusic(query: string, limit = 20): Promise<Tra
     ];
   });
 }
+
+/** Search YouTube Music for playlists; returns minimal { playlistId, name } records. */
+export async function searchYouTubeMusicPlaylists(
+  query: string,
+  limit = 20,
+): Promise<{ playlistId: string; name: string }[]> {
+  const ytmusic = await getYTMusic();
+  const playlists = await ytmusic.searchPlaylists(query);
+  return playlists
+    .slice(0, limit)
+    .flatMap((p) => (p.playlistId ? [{ playlistId: p.playlistId, name: p.name }] : []));
+}
