@@ -146,15 +146,23 @@ describe("buildPlaylistSearchQueries", () => {
     expect(q).toContain("Indonesia pop 2000s");
     expect(new Set(q).size).toBe(q.length);
   });
-  it("appends --query extras", () => {
+  it("appends extra query phrases", () => {
     const q = buildPlaylistSearchQueries({ country: "Indonesia", range: { from: 2000, to: 2009 }, extraQueries: ["lagu nostalgia"] });
     expect(q).toContain("lagu nostalgia");
+  });
+  it("covers each decade in a multi-decade range", () => {
+    const q = buildPlaylistSearchQueries({ country: "Indonesia", range: { from: 2000, to: 2019 } });
+    expect(q).toContain("best Indonesia songs 2000s");
+    expect(q).toContain("Indonesia songs 2010s playlist");
+    expect(q).toContain("lagu Indonesia 2010an");
   });
 });
 
 describe("classifyForPlaylist", () => {
-  it("ok iff a category is present", () => {
+  it("ok when a category is present", () => {
     expect(classifyForPlaylist({ year: null, country: null, genre: "Pop", category: "Pop" })).toBe("ok");
+  });
+  it("low-confidence when no category", () => {
     expect(classifyForPlaylist({ year: 2005, country: "ID", genre: null, category: null })).toBe("low-confidence");
   });
 });

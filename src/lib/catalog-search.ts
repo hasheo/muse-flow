@@ -37,6 +37,9 @@ export type Candidate = {
   enrichedYear: number | null;
 };
 
+/** Ranges up to this many years wide get per-year queries; wider ranges fall back to per-decade. */
+const PER_YEAR_MAX_SPAN = 12;
+
 export function parseYearRange(value: string): YearRange {
   const match = value.match(/^(\d{4})-(\d{4})$/);
   if (!match) {
@@ -53,11 +56,9 @@ export function parseYearRange(value: string): YearRange {
 export function buildSearchQueries(input: SearchInput): string[] {
   const { country, range, genre, extraQueries = [] } = input;
   const decade = Math.floor(range.from / 10) * 10;
-  const queries = [
-    `${country} songs ${range.from}-${range.to}`,
-    `best ${country} songs ${decade}s`,
-  ];
-  if (range.to - range.from <= 12) {
+  const queries = [`${country} songs ${range.from}-${range.to}`];
+  if (range.to - range.from <= PER_YEAR_MAX_SPAN) {
+    queries.push(`best ${country} songs ${decade}s`);
     for (let y = range.from; y <= range.to; y++) queries.push(`${country} songs ${y}`);
   } else {
     for (let d = decade; d <= range.to; d += 10) queries.push(`best ${country} songs ${d}s`);
@@ -70,13 +71,13 @@ export function buildSearchQueries(input: SearchInput): string[] {
 
 export function buildPlaylistSearchQueries(input: SearchInput): string[] {
   const { country, range, genre, extraQueries = [] } = input;
-  const decade = Math.floor(range.from / 10) * 10;
-  const queries = [
-    `best ${country} songs ${decade}s`,
-    `${country} songs ${decade}s playlist`,
-    ...localizedPlaylistQueries(country, range),
-  ];
-  if (genre) queries.push(`${country} ${genre} ${decade}s`);
+  const queries: string[] = [];
+  for (let d = Math.floor(range.from / 10) * 10; d <= range.to; d += 10) {
+    queries.push(`best ${country} songs ${d}s`);
+    queries.push(`${country} songs ${d}s playlist`);
+    if (genre) queries.push(`${country} ${genre} ${d}s`);
+  }
+  queries.push(...localizedPlaylistQueries(country, range));
   queries.push(...extraQueries);
   return [...new Set(queries.map((q) => q.trim()).filter(Boolean))];
 }
