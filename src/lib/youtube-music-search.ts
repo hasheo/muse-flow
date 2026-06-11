@@ -2,14 +2,17 @@ import YTMusic from "ytmusic-api";
 
 import type { Track } from "@/lib/catalog";
 
-let ytmusicInstance: YTMusic | null = null;
+let ytmusicPromise: Promise<YTMusic> | null = null;
 
-async function getYTMusic(): Promise<YTMusic> {
-  if (!ytmusicInstance) {
-    ytmusicInstance = new YTMusic();
-    await ytmusicInstance.initialize();
+function getYTMusic(): Promise<YTMusic> {
+  if (!ytmusicPromise) {
+    ytmusicPromise = (async () => {
+      const yt = new YTMusic();
+      await yt.initialize();
+      return yt;
+    })();
   }
-  return ytmusicInstance;
+  return ytmusicPromise;
 }
 
 /** Search YouTube Music (unofficial) for songs, mapped to the app's Track shape. */
