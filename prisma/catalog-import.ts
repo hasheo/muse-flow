@@ -21,6 +21,7 @@ const entrySchema = z
     country: z.string().nullable().optional(),
     genre: z.string().nullable().optional(),
     category: z.string().nullable().optional(),
+    musicbrainzId: z.string().nullable().optional(),
   })
   .passthrough(); // ignore extra preview-only fields (status, enriched*)
 
@@ -59,6 +60,7 @@ export async function importCandidates(client: ImportClient, entries: unknown[])
           country: e.country ?? null,
           genre: e.genre ?? null,
           category: e.category ?? null,
+          musicbrainzId: e.musicbrainzId ?? null,
           source: "admin",
         },
       });

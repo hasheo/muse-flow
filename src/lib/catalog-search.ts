@@ -29,6 +29,7 @@ export type Candidate = {
   country: string | null;
   genre: string | null;
   category: string | null;
+  musicbrainzId: string | null;
   status: CandidateStatus;
   enrichedCountry: string | null;
   enrichedYear: number | null;

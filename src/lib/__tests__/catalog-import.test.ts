@@ -27,6 +27,7 @@ const valid = {
   country: "ID",
   genre: "Pop",
   category: "Pop",
+  musicbrainzId: "mb1",
 };
 
 it("inserts valid new entries with source=admin", async () => {
@@ -34,7 +35,7 @@ it("inserts valid new entries with source=admin", async () => {
   const summary = await importCandidates(client as never, [valid]);
   expect(summary).toEqual({ created: 1, skipped: 0, invalid: 0 });
   expect(client.catalogTrack.create).toHaveBeenCalledWith(
-    expect.objectContaining({ data: expect.objectContaining({ youtubeVideoId: "v1", source: "admin", category: "Pop" }) }),
+    expect.objectContaining({ data: expect.objectContaining({ youtubeVideoId: "v1", source: "admin", category: "Pop", musicbrainzId: "mb1" }) }),
   );
 });
 

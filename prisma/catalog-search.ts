@@ -79,10 +79,15 @@ async function main() {
     const candidates: Candidate[] = [];
     for (let i = 0; i < unique.length; i++) {
       const t = unique[i];
-      let enriched = { year: null as number | null, country: null as string | null, genre: null as string | null };
+      let enriched = {
+        year: null as number | null,
+        country: null as string | null,
+        genre: null as string | null,
+        musicbrainzId: null as string | null,
+      };
       try {
         const result = await enrichTrackMetadata(t.title, t.artist);
-        enriched = { year: result.year, country: result.country, genre: result.genre };
+        enriched = { year: result.year, country: result.country, genre: result.genre, musicbrainzId: result.musicbrainzId };
       } catch {
         // best-effort
       }
@@ -101,6 +106,7 @@ async function main() {
         country,
         genre,
         category,
+        musicbrainzId: enriched.musicbrainzId,
         status: classifyCandidate(info, args.range),
         enrichedCountry: enriched.country,
         enrichedYear: enriched.year,
