@@ -21,12 +21,12 @@ type Args = SearchInput & { limit: number; out: string };
 function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
   const extraQueries: string[] = [];
-  let limit = 60;
+  let limit = 60; // default max candidates per run
   let out = "";
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--limit") limit = Number(argv[++i]);
-    else if (a === "--query") extraQueries.push(argv[++i]);
+    else if (a === "--query") { if (argv[i + 1] !== undefined) extraQueries.push(argv[++i]); }
     else if (a === "--out") out = argv[++i];
     else positional.push(a);
   }
@@ -69,8 +69,11 @@ async function main() {
     });
     const existingIds = new Set(existing.map((e) => e.youtubeVideoId));
     const beforeDupes = unique.length;
-    unique = unique.filter((t) => !existingIds.has(t.youtubeVideoId)).slice(0, args.limit);
-    console.log(`Found ${beforeDupes} unique tracks; ${beforeDupes - unique.length} already in catalog or over --limit. Enriching ${unique.length}...`);
+    const fresh = unique.filter((t) => !existingIds.has(t.youtubeVideoId));
+    const alreadyPresent = beforeDupes - fresh.length;
+    unique = fresh.slice(0, args.limit);
+    const overLimit = fresh.length - unique.length;
+    console.log(`Found ${beforeDupes} unique tracks; ${alreadyPresent} already in catalog, ${overLimit} over --limit. Enriching ${unique.length}...`);
 
     // 3. Enrich + classify
     const candidates: Candidate[] = [];
@@ -118,6 +121,9 @@ async function main() {
       const category = String(c.category ?? "?").padEnd(15);
       console.log(`${idx}  ${status} ${year}  ${country} ${category} ${c.title} — ${c.artist}`);
     });
+    if (candidates.length === 0) {
+      console.warn("No candidates — every result was already in the catalog or searches returned nothing. Try different --query phrases or a wider range.");
+    }
     const okCount = candidates.filter((c) => c.status === "ok").length;
     console.log(`\nPreview written to ${args.out} (${candidates.length} candidates, ${okCount} marked "ok").`);
     console.log(`Review/prune the file, then: npm run catalog:import -- ${args.out}`);
