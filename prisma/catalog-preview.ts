@@ -64,8 +64,10 @@ export async function runPreview(
     } catch {
       // best-effort
     }
-    const genre = enriched.genre ?? opts.genre ?? null;
-    const category = enriched.genre ?? opts.genre ?? null; // category = genre/style
+    // The genre arg seeds search queries; only in search mode does it also serve as a tag fallback.
+    const genreFallback = opts.mode === "search" ? opts.genre ?? null : null;
+    const genre = enriched.genre ?? genreFallback;
+    const category = enriched.genre ?? genreFallback; // category = genre/style
     const country = enriched.country ?? opts.country;
     const info = { year: enriched.year, country, genre, category };
     const status =
