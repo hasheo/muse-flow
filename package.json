@@ -23,7 +23,8 @@
     "db:backfill-library": "tsx prisma/backfill-library.ts",
     "db:enrich-uncategorized": "tsx prisma/enrich-uncategorized.ts",
     "catalog:search": "tsx prisma/catalog-search.ts",
-    "catalog:import": "tsx prisma/catalog-import.ts"
+    "catalog:import": "tsx prisma/catalog-import.ts",
+    "catalog:search-playlists": "tsx prisma/catalog-search-playlists.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
