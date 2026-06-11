@@ -8,6 +8,7 @@ import { config as loadEnv } from "dotenv";
 import {
   buildSearchQueries,
   classifyCandidate,
+  dedupeByTitleArtist,
   dedupeByVideoId,
   parseYearRange,
   type Candidate,
@@ -60,7 +61,7 @@ async function main() {
         console.warn(`  query failed: "${q}" (${error instanceof Error ? error.message : error})`);
       }
     }
-    let unique = dedupeByVideoId(found);
+    let unique = dedupeByTitleArtist(dedupeByVideoId(found));
 
     // 2. Drop ones already in the catalog
     const existing = await db.catalogTrack.findMany({
@@ -107,7 +108,7 @@ async function main() {
         genre,
         category,
         musicbrainzId: enriched.musicbrainzId,
-        status: classifyCandidate(info, args.range),
+        status: classifyCandidate(info, args.range, args.country),
         enrichedCountry: enriched.country,
         enrichedYear: enriched.year,
       });

@@ -59,10 +59,52 @@ export function buildSearchQueries(input: SearchInput): string[] {
   return [...new Set(queries.map((q) => q.trim()).filter(Boolean))];
 }
 
-export function classifyCandidate(enriched: EnrichedInfo, range: YearRange): CandidateStatus {
+// Codes that mean "no/worldwide country" — treated as indeterminate, never a mismatch.
+const INDETERMINATE_COUNTRY = new Set(["xw", "zz", "xx", "worldwide", "[worldwide]", "unknown"]);
+
+/**
+ * Normalize a country value (ISO-2 code OR an English name) to a comparable
+ * lowercase English name. Returns null for empty/worldwide/unknown values.
+ */
+function normalizeCountry(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const lower = value.trim().toLowerCase();
+  if (!lower || INDETERMINATE_COUNTRY.has(lower)) return null;
+  if (/^[a-z]{2}$/.test(lower)) {
+    try {
+      const name = new Intl.DisplayNames(["en"], { type: "region" }).of(lower.toUpperCase());
+      if (name && name.toUpperCase() !== lower.toUpperCase()) return name.toLowerCase();
+    } catch {
+      // Not a resolvable region code — fall through to the raw code.
+    }
+    return lower;
+  }
+  return lower;
+}
+
+/**
+ * Does an enriched country match the requested one? Lenient by design: an
+ * absent/worldwide enriched country is treated as a match (don't penalize what
+ * we can't verify); a known-but-different country is a mismatch. Substring
+ * comparison handles multi-word names (e.g. "Korea" ↔ "South Korea").
+ */
+export function countryMatches(requested: string, enriched: string | null | undefined): boolean {
+  const e = normalizeCountry(enriched);
+  if (e === null) return true;
+  const r = normalizeCountry(requested);
+  if (r === null) return true;
+  return e === r || e.includes(r) || r.includes(e);
+}
+
+export function classifyCandidate(
+  enriched: EnrichedInfo,
+  range: YearRange,
+  requestedCountry: string,
+): CandidateStatus {
   if (enriched.year === null) return "low-confidence";
   if (enriched.year < range.from || enriched.year > range.to) return "low-confidence";
   if (!enriched.category) return "low-confidence";
+  if (!countryMatches(requestedCountry, enriched.country)) return "low-confidence";
   return "ok";
 }
 
@@ -72,6 +114,29 @@ export function dedupeByVideoId<T extends { youtubeVideoId: string }>(items: T[]
   for (const item of items) {
     if (seen.has(item.youtubeVideoId)) continue;
     seen.add(item.youtubeVideoId);
+    out.push(item);
+  }
+  return out;
+}
+
+function normalizeTitleArtistKey(title: string, artist: string): string {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  return `${norm(title)}|${norm(artist)}`;
+}
+
+/** Collapse the same song across different uploads (same title + artist, ignoring case/punctuation). */
+export function dedupeByTitleArtist<T extends { title: string; artist: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = normalizeTitleArtistKey(item.title, item.artist);
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push(item);
   }
   return out;

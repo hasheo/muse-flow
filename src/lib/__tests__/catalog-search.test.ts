@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildSearchQueries,
   classifyCandidate,
+  countryMatches,
+  dedupeByTitleArtist,
   dedupeByVideoId,
   parseYearRange,
 } from "@/lib/catalog-search";
@@ -38,24 +40,53 @@ describe("buildSearchQueries", () => {
   });
 });
 
+describe("countryMatches", () => {
+  it("matches an ISO-2 code to the requested country name", () => {
+    expect(countryMatches("Indonesia", "ID")).toBe(true);
+  });
+  it("matches when both are the country name", () => {
+    expect(countryMatches("Indonesia", "Indonesia")).toBe(true);
+  });
+  it("rejects a clearly different country (ISO or name)", () => {
+    expect(countryMatches("Indonesia", "MY")).toBe(false);
+    expect(countryMatches("Indonesia", "IN")).toBe(false);
+    expect(countryMatches("Indonesia", "Germany")).toBe(false);
+  });
+  it("treats null/empty and worldwide markers as indeterminate (no penalty)", () => {
+    expect(countryMatches("Indonesia", null)).toBe(true);
+    expect(countryMatches("Indonesia", "")).toBe(true);
+    expect(countryMatches("Indonesia", "XW")).toBe(true);
+  });
+  it("handles multi-word country names via substring (Korea ↔ KR)", () => {
+    expect(countryMatches("Korea", "KR")).toBe(true);
+  });
+});
+
 describe("classifyCandidate", () => {
   const range = { from: 2000, to: 2010 };
-  it("ok when year is in range and a category was derived", () => {
-    expect(classifyCandidate({ year: 2005, country: "ID", genre: "Pop", category: "Pop" }, range)).toBe("ok");
+  it("ok when year in range, category derived, and country matches", () => {
+    expect(classifyCandidate({ year: 2005, country: "ID", genre: "Pop", category: "Pop" }, range, "Indonesia")).toBe("ok");
   });
   it("low-confidence when year is out of range", () => {
-    expect(classifyCandidate({ year: 2018, country: "ID", genre: "Pop", category: "Pop" }, range)).toBe("low-confidence");
+    expect(classifyCandidate({ year: 2018, country: "ID", genre: "Pop", category: "Pop" }, range, "Indonesia")).toBe("low-confidence");
   });
   it("low-confidence when year is unknown", () => {
-    expect(classifyCandidate({ year: null, country: "ID", genre: "Pop", category: "Pop" }, range)).toBe("low-confidence");
+    expect(classifyCandidate({ year: null, country: "ID", genre: "Pop", category: "Pop" }, range, "Indonesia")).toBe("low-confidence");
   });
   it("low-confidence when no category was derived", () => {
-    expect(classifyCandidate({ year: 2005, country: "ID", genre: null, category: null }, range)).toBe("low-confidence");
+    expect(classifyCandidate({ year: 2005, country: "ID", genre: null, category: null }, range, "Indonesia")).toBe("low-confidence");
   });
-  it("ignores genre; only category matters for ok", () => {
-    const range = { from: 2000, to: 2010 };
-    expect(classifyCandidate({ year: 2005, country: null, genre: "Pop", category: null }, range)).toBe("low-confidence");
-    expect(classifyCandidate({ year: 2005, country: null, genre: null, category: "Pop" }, range)).toBe("ok");
+  it("low-confidence when the enriched country is a different country", () => {
+    expect(classifyCandidate({ year: 2005, country: "MY", genre: "Pop", category: "Pop" }, range, "Indonesia")).toBe("low-confidence");
+    expect(classifyCandidate({ year: 2008, country: "Germany", genre: "House", category: "House" }, range, "Indonesia")).toBe("low-confidence");
+  });
+  it("ok when the country is indeterminate (null/worldwide)", () => {
+    expect(classifyCandidate({ year: 2005, country: null, genre: "Pop", category: "Pop" }, range, "Indonesia")).toBe("ok");
+    expect(classifyCandidate({ year: 2005, country: "XW", genre: "Pop", category: "Pop" }, range, "Indonesia")).toBe("ok");
+  });
+  it("ignores genre; only category (plus year/country) matters for ok", () => {
+    expect(classifyCandidate({ year: 2005, country: null, genre: "Pop", category: null }, range, "Indonesia")).toBe("low-confidence");
+    expect(classifyCandidate({ year: 2005, country: null, genre: null, category: "Pop" }, range, "Indonesia")).toBe("ok");
   });
 });
 
@@ -70,5 +101,22 @@ describe("dedupeByVideoId", () => {
   });
   it("returns empty for empty input", () => {
     expect(dedupeByVideoId([])).toEqual([]);
+  });
+});
+
+describe("dedupeByTitleArtist", () => {
+  it("collapses the same song across different uploads (case/punctuation-insensitive)", () => {
+    const out = dedupeByTitleArtist([
+      { youtubeVideoId: "a", title: "Sephia", artist: "Sheila On 7" },
+      { youtubeVideoId: "b", title: "Sephia!", artist: "sheila on 7" },
+    ]);
+    expect(out.map((x) => x.youtubeVideoId)).toEqual(["a"]);
+  });
+  it("keeps same-title songs by different artists", () => {
+    const out = dedupeByTitleArtist([
+      { youtubeVideoId: "a", title: "Hello", artist: "Adele" },
+      { youtubeVideoId: "b", title: "Hello", artist: "Someone Else" },
+    ]);
+    expect(out).toHaveLength(2);
   });
 });
