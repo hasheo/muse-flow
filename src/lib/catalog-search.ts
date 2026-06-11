@@ -1,4 +1,6 @@
 // src/lib/catalog-search.ts
+import { localizedPlaylistQueries, localizedSongQueries } from "./catalog-localization";
+
 export type YearRange = { from: number; to: number };
 
 export type SearchInput = {
@@ -50,11 +52,31 @@ export function parseYearRange(value: string): YearRange {
 
 export function buildSearchQueries(input: SearchInput): string[] {
   const { country, range, genre, extraQueries = [] } = input;
+  const decade = Math.floor(range.from / 10) * 10;
   const queries = [
     `${country} songs ${range.from}-${range.to}`,
-    `best ${country} songs ${Math.floor(range.from / 10) * 10}s`,
+    `best ${country} songs ${decade}s`,
   ];
+  if (range.to - range.from <= 12) {
+    for (let y = range.from; y <= range.to; y++) queries.push(`${country} songs ${y}`);
+  } else {
+    for (let d = decade; d <= range.to; d += 10) queries.push(`best ${country} songs ${d}s`);
+  }
   if (genre) queries.push(`${country} ${genre} hits`);
+  queries.push(...localizedSongQueries(country, range));
+  queries.push(...extraQueries);
+  return [...new Set(queries.map((q) => q.trim()).filter(Boolean))];
+}
+
+export function buildPlaylistSearchQueries(input: SearchInput): string[] {
+  const { country, range, genre, extraQueries = [] } = input;
+  const decade = Math.floor(range.from / 10) * 10;
+  const queries = [
+    `best ${country} songs ${decade}s`,
+    `${country} songs ${decade}s playlist`,
+    ...localizedPlaylistQueries(country, range),
+  ];
+  if (genre) queries.push(`${country} ${genre} ${decade}s`);
   queries.push(...extraQueries);
   return [...new Set(queries.map((q) => q.trim()).filter(Boolean))];
 }
@@ -106,6 +128,10 @@ export function classifyCandidate(
   if (!enriched.category) return "low-confidence";
   if (!countryMatches(requestedCountry, enriched.country)) return "low-confidence";
   return "ok";
+}
+
+export function classifyForPlaylist(enriched: EnrichedInfo): CandidateStatus {
+  return enriched.category ? "ok" : "low-confidence";
 }
 
 export function dedupeByVideoId<T extends { youtubeVideoId: string }>(items: T[]): T[] {

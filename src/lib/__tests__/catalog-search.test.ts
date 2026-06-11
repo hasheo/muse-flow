@@ -2,8 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildPlaylistSearchQueries,
   buildSearchQueries,
   classifyCandidate,
+  classifyForPlaylist,
   countryMatches,
   dedupeByTitleArtist,
   dedupeByVideoId,
@@ -118,5 +120,41 @@ describe("dedupeByTitleArtist", () => {
       { youtubeVideoId: "b", title: "Hello", artist: "Someone Else" },
     ]);
     expect(out).toHaveLength(2);
+  });
+});
+
+describe("buildSearchQueries widening", () => {
+  it("adds per-year generics and localized song queries for a mapped country", () => {
+    const q = buildSearchQueries({ country: "Indonesia", range: { from: 2000, to: 2010 } });
+    expect(q).toContain("Indonesia songs 2003");          // per-year generic
+    expect(q).toContain("lagu Indonesia 2005");           // localized song query
+    expect(new Set(q).size).toBe(q.length);               // deduped
+  });
+  it("uses per-decade instead of per-year for wide ranges", () => {
+    const q = buildSearchQueries({ country: "Indonesia", range: { from: 1990, to: 2010 } });
+    expect(q).not.toContain("Indonesia songs 1991");
+    expect(q).toContain("best Indonesia songs 1990s");
+    expect(q).toContain("best Indonesia songs 2000s");
+  });
+});
+
+describe("buildPlaylistSearchQueries", () => {
+  it("builds decade-level + localized playlist phrases, deduped", () => {
+    const q = buildPlaylistSearchQueries({ country: "Indonesia", range: { from: 2000, to: 2009 }, genre: "pop" });
+    expect(q).toContain("lagu Indonesia 2000an");
+    expect(q).toContain("best Indonesia songs 2000s");
+    expect(q).toContain("Indonesia pop 2000s");
+    expect(new Set(q).size).toBe(q.length);
+  });
+  it("appends --query extras", () => {
+    const q = buildPlaylistSearchQueries({ country: "Indonesia", range: { from: 2000, to: 2009 }, extraQueries: ["lagu nostalgia"] });
+    expect(q).toContain("lagu nostalgia");
+  });
+});
+
+describe("classifyForPlaylist", () => {
+  it("ok iff a category is present", () => {
+    expect(classifyForPlaylist({ year: null, country: null, genre: "Pop", category: "Pop" })).toBe("ok");
+    expect(classifyForPlaylist({ year: 2005, country: "ID", genre: null, category: null })).toBe("low-confidence");
   });
 });
