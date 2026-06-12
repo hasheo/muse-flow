@@ -20,6 +20,7 @@ const bodySchema = z
   .object({
     difficulty: z.enum(QUIZ_DIFFICULTY_VALUES),
     answerMode: z.enum(QUIZ_ANSWER_MODE_VALUES),
+    category: z.string().trim().min(1).optional(),
   })
   .strict();
 
@@ -47,8 +48,8 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const { difficulty, answerMode } = parsed.data;
-  const track = await pickRandomCatalogTrack([]);
+  const { difficulty, answerMode, category } = parsed.data;
+  const track = await pickRandomCatalogTrack([], category ?? null);
   if (!track) {
     return apiError({
       status: 409,
@@ -65,6 +66,7 @@ export async function POST(request: NextRequest) {
     userId: session.user.id,
     difficulty,
     answerMode,
+    category: category ?? null,
     score: 0,
     strikes: 0,
     strikesAllowed: 3,
@@ -75,7 +77,7 @@ export async function POST(request: NextRequest) {
 
   const options =
     answerMode === "multiple_choice"
-      ? shuffleItems([track.title, ...(await pickDistractorTitles(track.id, 3))])
+      ? shuffleItems([track.title, ...(await pickDistractorTitles(track.id, 3, category ?? null))])
       : undefined;
 
   return NextResponse.json({

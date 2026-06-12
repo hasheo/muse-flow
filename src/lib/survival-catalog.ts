@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { eligibleWhere } from "@/lib/library";
 
 export type SurvivalCatalogTrack = {
   id: string;
@@ -26,8 +27,13 @@ const SELECT = {
  */
 export async function pickRandomCatalogTrack(
   excludeIds: string[],
+  category?: string | null,
 ): Promise<SurvivalCatalogTrack | null> {
-  const where = excludeIds.length ? { id: { notIn: excludeIds } } : {};
+  const where = {
+    ...eligibleWhere,
+    ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}),
+    ...(category ? { category } : {}),
+  };
   const total = await db.catalogTrack.count({ where });
   if (!total) return null;
 
@@ -49,14 +55,16 @@ export async function pickRandomCatalogTrack(
 export async function pickDistractorTitles(
   correctId: string,
   count: number,
+  category?: string | null,
 ): Promise<string[]> {
   const take = Math.max(count * 3, 12);
-  const total = await db.catalogTrack.count({ where: { id: { not: correctId } } });
+  const where = { ...eligibleWhere, id: { not: correctId }, ...(category ? { category } : {}) };
+  const total = await db.catalogTrack.count({ where });
   if (!total) return [];
 
   const skip = Math.max(0, Math.floor(Math.random() * Math.max(1, total - take)));
   const candidates = await db.catalogTrack.findMany({
-    where: { id: { not: correctId } },
+    where,
     select: { title: true },
     orderBy: { id: "asc" },
     skip,

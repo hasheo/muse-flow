@@ -8,40 +8,41 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime?
-  image         String?
-  password      String?
-  isAdmin       Boolean   @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  accounts      Account[]
-  sessions      Session[]
-  playlists     Playlist[]
-  quizAttempts  QuizAttempt[]
+  id               String                 @id @default(cuid())
+  name             String?
+  email            String?                @unique
+  emailVerified    DateTime?
+  image            String?
+  password         String?
+  isAdmin          Boolean                @default(false)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  accounts         Account[]
+  sessions         Session[]
+  playlists        Playlist[]
+  quizAttempts     QuizAttempt[]
   survivalAttempts SurvivalAttempt[]
-  catalogTracks    CatalogTrack[]     @relation("AddedCatalogTracks")
-  collaborations PlaylistCollaborator[]
-  usedInvites    PlaylistInvite[]       @relation("UsedInvites")
-  addedTracks    PlaylistTrack[]        @relation("AddedTracks")
+  categoryAttempts CategoryAttempt[]
+  catalogTracks    CatalogTrack[]         @relation("AddedCatalogTracks")
+  collaborations   PlaylistCollaborator[]
+  usedInvites      PlaylistInvite[]       @relation("UsedInvites")
+  addedTracks      PlaylistTrack[]        @relation("AddedTracks")
 }
 
 model Playlist {
-  id        String          @id @default(cuid())
-  name      String
-  cover     String          @default("https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=900&q=80") @db.Text
-  isQuiz    Boolean         @default(false)
-  isPublic  Boolean         @default(false)
-  difficulty String         @default("normal")
-  answerMode String         @default("typed")
-  userId    String
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tracks    PlaylistTrack[]
-  quizAttempts QuizAttempt[]
+  id            String                 @id @default(cuid())
+  name          String
+  cover         String                 @default("https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=900&q=80") @db.Text
+  isQuiz        Boolean                @default(false)
+  isPublic      Boolean                @default(false)
+  difficulty    String                 @default("normal")
+  answerMode    String                 @default("typed")
+  userId        String
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks        PlaylistTrack[]
+  quizAttempts  QuizAttempt[]
   collaborators PlaylistCollaborator[]
   invites       PlaylistInvite[]
 }
@@ -77,11 +78,14 @@ model PlaylistTrack {
   mimeType       String?
   sourcePath     String?  @db.Text
   addedById      String?
+  catalogTrackId String?
   createdAt      DateTime @default(now())
   playlist       Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
   addedBy        User?    @relation("AddedTracks", fields: [addedById], references: [id], onDelete: SetNull)
+  catalogTrack   CatalogTrack? @relation(fields: [catalogTrackId], references: [id], onDelete: SetNull)
 
   @@unique([playlistId, trackId])
+  @@index([catalogTrackId])
 }
 
 enum InviteType {
@@ -102,10 +106,12 @@ model CatalogTrack {
   category       String?
   genre          String?
   musicbrainzId  String?
+  source         String   @default("admin")
   addedById      String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   addedBy        User?    @relation("AddedCatalogTracks", fields: [addedById], references: [id], onDelete: SetNull)
+  playlistTracks PlaylistTrack[]
 
   @@unique([youtubeVideoId])
   @@index([category])
@@ -128,6 +134,26 @@ model SurvivalAttempt {
   @@index([score])
 }
 
+model CategoryAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  filterKey      String
+  category       String?
+  genre          String?
+  country        String?
+  yearFrom       Int?
+  yearTo         Int?
+  score          Int
+  totalQuestions Int
+  difficulty     String
+  answerMode     String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([filterKey, difficulty, answerMode, totalQuestions, score])
+  @@index([userId, createdAt])
+}
+
 model PlaylistCollaborator {
   id         String   @id @default(cuid())
   playlistId String
@@ -141,17 +167,17 @@ model PlaylistCollaborator {
 }
 
 model PlaylistInvite {
-  id         String      @id @default(cuid())
+  id         String     @id @default(cuid())
   playlistId String
   type       InviteType
   email      String?
-  token      String      @unique @default(cuid())
-  used       Boolean     @default(false)
+  token      String     @unique @default(cuid())
+  used       Boolean    @default(false)
   usedById   String?
-  createdAt  DateTime    @default(now())
+  createdAt  DateTime   @default(now())
   expiresAt  DateTime?
-  playlist   Playlist    @relation(fields: [playlistId], references: [id], onDelete: Cascade)
-  usedBy     User?       @relation("UsedInvites", fields: [usedById], references: [id], onDelete: SetNull)
+  playlist   Playlist   @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  usedBy     User?      @relation("UsedInvites", fields: [usedById], references: [id], onDelete: SetNull)
 
   @@index([email, type, used])
 }

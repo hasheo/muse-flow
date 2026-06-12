@@ -23,6 +23,8 @@ import {
   QUIZ_DIFFICULTY_OPTIONS,
   type QuizDifficulty,
 } from "@/lib/quiz-difficulty";
+import { fetchCategoryFacets } from "@/lib/quiz-api";
+import type { CategoryFacetValue } from "@/lib/quiz-types";
 import { usePlayerStore } from "@/store/player-store";
 
 type Phase = "setup" | "playing" | "answering" | "revealed" | "finished";
@@ -86,6 +88,8 @@ export function SurvivalPlayView() {
   const [phase, setPhase] = useState<Phase>("setup");
   const [difficulty, setDifficulty] = useState<QuizDifficulty>(DEFAULT_QUIZ_DIFFICULTY);
   const [answerMode, setAnswerMode] = useState<QuizAnswerMode>(DEFAULT_QUIZ_ANSWER_MODE);
+  const [category, setCategory] = useState<string>(""); // "" = all categories
+  const [categories, setCategories] = useState<CategoryFacetValue[]>([]);
   const [catalogEmpty, setCatalogEmpty] = useState(false);
 
   const [token, setToken] = useState<string | null>(null);
@@ -153,6 +157,20 @@ export function SurvivalPlayView() {
     };
   }, [phase]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchCategoryFacets()
+      .then((facets) => {
+        if (!cancelled) setCategories(facets.categories);
+      })
+      .catch(() => {
+        // best-effort; the chooser just stays at "All categories"
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const runQuestion = useCallback(
     async (nextQuestion: SurvivalQuestion) => {
       clearTimers();
@@ -200,7 +218,7 @@ export function SurvivalPlayView() {
       const response = await fetch("/api/quiz/survival/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ difficulty, answerMode }),
+        body: JSON.stringify({ difficulty, answerMode, category: category || undefined }),
       });
       const payload = (await response.json()) as Partial<StartResponse> & {
         message?: string;
@@ -228,7 +246,7 @@ export function SurvivalPlayView() {
     } finally {
       setIsStarting(false);
     }
-  }, [answerMode, difficulty, isStarting, runQuestion]);
+  }, [answerMode, category, difficulty, isStarting, runQuestion]);
 
   const submitAnswer = useCallback(
     async ({ value, timedOut }: { value: string; timedOut?: boolean }) => {
@@ -448,6 +466,24 @@ export function SurvivalPlayView() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="rounded-3xl border border-white/10 bg-black/40 p-5 sm:p-6">
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.25em] text-white/50">
+              Category
+            </p>
+            <select
+              className="w-full rounded-2xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white/90"
+              onChange={(event) => setCategory(event.target.value)}
+              value={category}
+            >
+              <option value="">All categories</option>
+              {categories.map((entry) => (
+                <option key={entry.value} value={entry.value}>
+                  {entry.value} ({entry.count})
+                </option>
+              ))}
+            </select>
           </div>
 
           <Button

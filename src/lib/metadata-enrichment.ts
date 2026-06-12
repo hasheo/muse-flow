@@ -177,3 +177,38 @@ export async function enrichTrackMetadata(
     sources,
   };
 }
+
+/** The currently-stored enrichable fields of a catalog track. */
+export type EnrichableFields = {
+  category: string | null;
+  genre: string | null;
+  country: string | null;
+  year: number | null;
+  musicbrainzId: string | null;
+};
+
+/** Partial update produced by reconciling current fields with an enrichment result. */
+export type EnrichmentUpdate = {
+  year?: number;
+  country?: string;
+  genre?: string;
+  musicbrainzId?: string;
+  category?: string;
+};
+
+/**
+ * Compute the catalog-track update from an enrichment result. Fills only fields
+ * that are currently null (admin-provided values always win) and derives
+ * `category` from the discovered genre/style when category is empty — the single
+ * source of truth for the "enriched ⇒ quiz-eligible" rule, shared by the live
+ * add path and the batch enrichment script.
+ */
+export function buildEnrichmentUpdate(current: EnrichableFields, result: EnrichmentResult): EnrichmentUpdate {
+  const data: EnrichmentUpdate = {};
+  if (current.year === null && result.year !== null) data.year = result.year;
+  if (current.country === null && result.country !== null) data.country = result.country;
+  if (current.genre === null && result.genre !== null) data.genre = result.genre;
+  if (current.musicbrainzId === null && result.musicbrainzId !== null) data.musicbrainzId = result.musicbrainzId;
+  if (current.category === null && result.genre !== null) data.category = result.genre;
+  return data;
+}

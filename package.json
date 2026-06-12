@@ -19,7 +19,12 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
     "db:push": "prisma db push",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:backfill-library": "tsx prisma/backfill-library.ts",
+    "db:enrich-uncategorized": "tsx prisma/enrich-uncategorized.ts",
+    "catalog:search": "tsx prisma/catalog-search.ts",
+    "catalog:import": "tsx prisma/catalog-import.ts",
+    "catalog:search-playlists": "tsx prisma/catalog-search-playlists.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
@@ -51,6 +56,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.1.2",
+    "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
